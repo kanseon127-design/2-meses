@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Para Ti — Un Aniversario</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@200;300;400&family=Cormorant+Garamond:ital,wght@0,200;0,300;0,400;1,200;1,300;1,400&display=swap" rel="stylesheet" />
+
+  <!-- SVG filter: aberración cromática del cristal -->
+  <svg id="svg-filters" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+    <defs>
+      <filter id="chromatic-aberration" x="-5%" y="-5%" width="110%" height="110%">
+        <feColorMatrix in="SourceGraphic" type="matrix"
+          values="1 0 0 0 0.008   0 1 0 0 0   0 0 1 0 -0.008   0 0 0 1 0"
+          result="r-shift"/>
+        <feOffset in="r-shift" dx="-1.2" dy="0" result="r-off"/>
+        <feBlend in="SourceGraphic" in2="r-off" mode="screen"/>
+      </filter>
+      <filter id="glass-blur">
+        <feTurbulence type="fractalNoise" baseFrequency="0.015 0.008"
+          numOctaves="2" seed="42" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise"
+          scale="3" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════
+       PANTALLA DE INICIO
+  ══════════════════════════════════════════════════════ -->
+  <div id="intro-screen">
+    <canvas id="intro-canvas"></canvas>
+    <div class="intro-content">
+      <p class="intro-kana">水族館</p>
+      <h1 class="intro-title">深海の愛</h1>
+      <h2 class="intro-subtitle">Amor en las Profundidades</h2>
+      <div class="intro-divider"></div>
+      <p class="intro-hint">Una experiencia para ti · 2 meses</p>
+      <button class="intro-btn" id="start-btn"><span>Sumergirse</span></button>
+    </div>
+    <div class="intro-scroll-hint">
+      <span class="scroll-arrow">↓</span>
+      <span>La experiencia avanza sola</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       EXPERIENCIA PRINCIPAL
+  ══════════════════════════════════════════════════════ -->
+  <main id="experience" class="hidden">
+
+    <!-- ── Capa 0: Fondo profundo (parallax lento) ── -->
+    <div id="layer-deep"></div>
+
+    <!-- ── Capa 1: Canvas principal (peces, medusas, fondo) ── -->
+    <canvas id="main-canvas"></canvas>
+
+    <!-- ── Capa 1b: Polvo / estrellas DIV (Actos 5+) ── -->
+    <div id="dust-layer"></div>
+
+    <!-- ── Capa 2: Rayos de luz CSS ── -->
+    <div id="light-layer" class="rays-off">
+      <div class="light-ray ray-1"></div>
+      <div class="light-ray ray-2"></div>
+      <div class="light-ray ray-3"></div>
+      <div class="light-ray ray-4"></div>
+      <div class="light-ray ray-5"></div>
+    </div>
+
+    <!-- ── Capa 3: Cálida (Actos 7–8) ── -->
+    <div id="warm-layer"></div>
+
+    <!-- ── Capa 4: Cristal (glassmorphism + reflejo de mouse) ── -->
+    <div id="glass-overlay">
+      <div id="glass-reflection"></div>
+    </div>
+
+    <!-- ── Capa 5: Paneles de cristal (Acto 7 reveal) ── -->
+    <div id="glass-panels">
+      <div class="glass-panel panel-left"></div>
+      <div class="glass-panel panel-right"></div>
+    </div>
+
+    <!-- ── Capa 6: Escena de Playa (Acto 7-8) ── -->
+    <div id="beach-scene">
+      <div class="beach-sky"></div>
+      <div class="beach-sun"></div>
+      <div class="beach-horizon"></div>
+      <div class="beach-sea"></div>
+      <canvas id="beach-canvas"></canvas>
+      <div class="beach-sand"></div>
+    </div>
+
+    <!-- ── Capa 7: Contenedor del acuario (para el pullback) ── -->
+    <div id="aquarium-frame">
+      <div class="aquarium-border"></div>
+      <div class="aquarium-label">水族館</div>
+    </div>
+
+    <!-- ── Capa 8: Pareja en la playa (sprite Amor.png) ── -->
+    <div id="silhouettes" aria-hidden="false">
+      <img id="couple-sprite" src="Amor.png" alt="La pareja frente al acuario" draggable="false" />
+    </div>
+
+    <!-- ── Capa 9: Poema ── -->
+    <div id="poem-overlay"></div>
+
+    <!-- ── Capa 10: Media (video/imagen) ── -->
+    <div id="media-overlay" class="hidden">
+      <div class="media-inner">
+        <div id="media-container"></div>
+        <button class="media-close" id="media-close">continuar ↓</button>
+      </div>
+    </div>
+
+    <!-- ── Capa 11: Clímax final (Acto 8) ── -->
+    <div id="climax-overlay" class="hidden">
+      <div class="climax-breath"></div>
+      <div class="climax-inner">
+        <div class="climax-line-top"></div>
+        <p class="climax-text" id="climax-text"></p>
+        <div class="climax-line-bottom"></div>
+      </div>
+    </div>
+
+    <!-- ── HUD (siempre encima) ── -->
+    <div id="hud">
+      <div class="hud-left">
+        <span class="hud-title" id="act-title">Acto I</span>
+      </div>
+      <div class="hud-center">
+        <div class="hud-bar"><div class="hud-fill" id="progress-fill"></div></div>
+        <span class="hud-label" id="scene-label">El Silencio</span>
+      </div>
+      <div class="hud-right">
+        <button id="autopilot-btn" class="hud-btn active" title="Autopiloto">
+          <span id="auto-icon">⏵</span>
+        </button>
+        <button id="audio-btn" class="hud-btn" title="Audio">♫</button>
+      </div>
+    </div>
+
+    <!-- Transición entre actos -->
+    <div id="act-transition"></div>
+
+    <!-- Indicador de pausa -->
+    <div id="pause-indicator" class="hidden">
+      <span>Autopiloto se reanuda en <span id="pause-count">10</span>s</span>
+    </div>
+
+  </main>
+
+  <!-- ── AUDIO ─────────────────────────────────────────────── -->
+  <!-- The Marías — Cariño: suena desde Acto 2 hasta el final -->
+  <audio id="bg-music" loop preload="auto">
+    <source src="The marias-cariño.mp3" type="audio/mpeg" />
+  </audio>
+
+  <script src="script.js"></script>
+</body>
+</html>

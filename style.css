@@ -1,0 +1,987 @@
+/* ═══════════════════════════════════════════════════════════════
+   ACUARIO · 8 ACTOS · CINEMATOGRÁFICO
+   LightingManager CSS · Parallax layers · Glassmorphism · Reveal
+═══════════════════════════════════════════════════════════════ */
+
+/* ── Variables & LightingManager states ─────────────────────── */
+:root {
+  /* Paleta fría */
+  --deep:        #020d1a;
+  --cyan:        #00d4ff;
+  --cyan-soft:   #4ec9e0;
+  --cyan-dim:    #1a6e8a;
+  --purple:      #6a4fa3;
+  --white:       #e8f4ff;
+  --white-dim:   rgba(232,244,255,0.55);
+  /* Paleta cálida */
+  --warm-orange: #ff8c42;
+  --warm-gold:   #ffd166;
+  --warm-cream:  #fff1e0;
+  /* Tipografía */
+  --font-ja: 'Noto Serif JP', serif;
+  --font-en: 'Cormorant Garamond', Georgia, serif;
+  /* LightingManager — interpolado por JS vía custom props */
+  --light-r: 2; --light-g: 13; --light-b: 26;
+  --light-accent: rgba(0,212,255,0.12);
+  --light-ray-color: rgba(150,235,255,0.5);
+  --hud-accent: rgba(0,212,255,0.45);
+  --hud-bar-bg: rgba(0,212,255,0.14);
+  --hud-fill-from: #1a6e8a;
+  --hud-fill-to:   #00d4ff;
+}
+
+/* ── Reset ──────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+html, body {
+  width:100%; height:100%; overflow:hidden;
+  background:#020d1a; color:var(--white);
+  user-select:none; overscroll-behavior:none;
+}
+::-webkit-scrollbar { display:none; }
+.hidden { display:none !important; }
+
+/* ══════════════════════════════════════════════════════════════
+   PANTALLA INTRO
+══════════════════════════════════════════════════════════════ */
+#intro-screen {
+  position:fixed; inset:0; z-index:200;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  background:var(--deep); overflow:hidden;
+  transition:opacity 2s ease, visibility 2s ease;
+}
+#intro-screen.fade-out { opacity:0; visibility:hidden; pointer-events:none; }
+#intro-canvas { position:absolute; inset:0; width:100%; height:100%; opacity:.55; }
+.intro-content {
+  position:relative; z-index:2;
+  display:flex; flex-direction:column; align-items:center; gap:18px; text-align:center;
+  animation:fadeUp 2.4s ease forwards;
+}
+@keyframes fadeUp {
+  from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)}
+}
+.intro-kana {
+  font-family:var(--font-ja); font-size:clamp(.7rem,1.4vw,.9rem);
+  font-weight:200; letter-spacing:.6em; color:var(--cyan-soft); opacity:.65;
+}
+.intro-title {
+  font-family:var(--font-ja); font-size:clamp(2.8rem,7vw,5.5rem);
+  font-weight:200; letter-spacing:.15em; line-height:1.1;
+  background:linear-gradient(175deg,#fff 0%,var(--cyan-soft) 55%,var(--purple) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  filter:drop-shadow(0 0 40px rgba(0,212,255,.35));
+}
+.intro-subtitle {
+  font-family:var(--font-en); font-size:clamp(.9rem,2vw,1.25rem);
+  font-weight:300; font-style:italic; letter-spacing:.22em; color:var(--white-dim);
+}
+.intro-divider {
+  width:80px; height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+  animation:divGlow 2s ease-in-out infinite alternate;
+}
+@keyframes divGlow { from{opacity:.35;width:60px} to{opacity:1;width:110px} }
+.intro-hint {
+  font-family:var(--font-en); font-size:clamp(.6rem,1.1vw,.78rem);
+  letter-spacing:.32em; color:var(--cyan-dim); text-transform:uppercase;
+}
+.intro-btn {
+  margin-top:20px; padding:13px 50px;
+  background:transparent; border:1px solid rgba(0,212,255,.35);
+  color:var(--cyan); font-family:var(--font-en); font-size:.95rem;
+  font-weight:300; letter-spacing:.3em; cursor:pointer;
+  position:relative; overflow:hidden; transition:all .5s ease;
+}
+.intro-btn::before {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(90deg,transparent,rgba(0,212,255,.1),transparent);
+  transform:translateX(-100%); transition:transform .55s ease;
+}
+.intro-btn:hover { border-color:var(--cyan); color:var(--white); box-shadow:0 0 28px rgba(0,212,255,.22); }
+.intro-btn:hover::before { transform:translateX(100%); }
+.intro-scroll-hint {
+  position:absolute; bottom:38px; left:50%; transform:translateX(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:7px;
+  font-family:var(--font-en); font-size:.68rem; letter-spacing:.25em;
+  color:rgba(0,212,255,.38); text-transform:uppercase;
+  animation:pulse 2.5s ease-in-out infinite;
+}
+.scroll-arrow { font-size:1.2rem; animation:bounce 1.6s ease-in-out infinite; }
+@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(7px)} }
+@keyframes pulse  { 0%,100%{opacity:.38} 50%{opacity:.85} }
+
+/* ══════════════════════════════════════════════════════════════
+   CAPAS DE LA EXPERIENCIA (z-index stack)
+══════════════════════════════════════════════════════════════ */
+#experience {
+  position:fixed; inset:0; width:100%; height:100%;
+  overflow:hidden; background:#020d1a;
+}
+#experience.hidden { display:none !important; }
+
+/* z-index stack:
+   layer-deep(1) · main-canvas(2) · dust-layer(3) · light-layer(4)
+   warm-layer(5) · glass-overlay(6) · glass-panels(7) · beach-scene(8)
+   aquarium-frame(9) · silhouettes(10) · poem-overlay(20)
+   media-overlay(80) · climax-overlay(90) · hud(100) · act-transition(110) */
+
+/* ── Capa 0: Fondo profundo ─────────────────────────────────── */
+#layer-deep {
+  position:absolute; inset:0; z-index:1;
+  background:radial-gradient(ellipse 80% 60% at 50% 80%,rgba(0,80,120,.25) 0%,transparent 70%);
+  transform:scale(1.08);
+  transition:transform 6s ease;
+}
+
+/* ── Canvas principal ───────────────────────────────────────── */
+#main-canvas {
+  position:absolute; top:0; left:0;
+  width:100% !important; height:100% !important;
+  display:block; z-index:2;
+}
+
+/* ── Capa de polvo / estrellas (divs) ───────────────────────── */
+#dust-layer {
+  position:absolute; inset:0; z-index:3;
+  pointer-events:none; overflow:hidden;
+}
+.dust-mote {
+  position:absolute; border-radius:50%;
+  background:rgba(220,240,255,.85);
+  pointer-events:none;
+  animation:dustFloat var(--dur,8s) ease-in-out infinite var(--delay,0s);
+  transition:opacity 1.5s ease, background 2s ease;
+}
+.dust-mote.warm { background:rgba(255,220,160,.85); }
+@keyframes dustFloat {
+  0%  { transform:translate(0,0) scale(1); opacity:var(--op,.4); }
+  33% { transform:translate(var(--dx,4px),calc(var(--rise,-30px)*0.4)) scale(1.1); }
+  66% { transform:translate(calc(var(--dx,4px)*-0.5),calc(var(--rise,-30px)*0.8)) scale(.9); }
+  100%{ transform:translate(0,var(--rise,-60px)) scale(1); opacity:0; }
+}
+.star-mote {
+  position:absolute; border-radius:50%;
+  background:rgba(255,255,255,.9);
+  pointer-events:none;
+  animation:starTwinkle var(--dur,3s) ease-in-out infinite var(--delay,0s);
+}
+@keyframes starTwinkle {
+  0%,100%{ opacity:.1; transform:scale(.7); }
+  50%    { opacity:var(--op,.8); transform:scale(1.2); }
+}
+
+/* ── Rayos de luz CSS ───────────────────────────────────────── */
+#light-layer {
+  position:absolute; inset:0; pointer-events:none; z-index:4; overflow:hidden;
+  opacity:1; transition:opacity 1.4s ease;  /* 30% más rápido que antes */
+}
+#light-layer.rays-off { opacity:0; }
+.light-ray {
+  position:absolute; top:-10%; height:130%;
+  background:linear-gradient(180deg,transparent 0%,var(--light-ray-color,.11) 20%,rgba(100,220,255,.16) 50%,rgba(0,200,255,.07) 80%,transparent 100%);
+  transform-origin:top center; border-radius:50%; filter:blur(5px);
+  transition:background 2s ease;
+}
+.ray-1{left:12%;width:75px;animation:rayW 7s ease-in-out infinite;    opacity:.55;}
+.ray-2{left:27%;width:48px;animation:rayW 9.5s ease-in-out infinite 1.3s;opacity:.4;}
+.ray-3{left:44%;width:95px;animation:rayW 8s ease-in-out infinite .6s;  opacity:.65;}
+.ray-4{left:63%;width:58px;animation:rayW 11s ease-in-out infinite 2.2s;opacity:.45;}
+.ray-5{left:80%;width:68px;animation:rayW 6.8s ease-in-out infinite 3.1s;opacity:.5;}
+@keyframes rayW {
+  0%  {transform:skewX(0)    scaleX(1);}
+  25% {transform:skewX(4deg) scaleX(1.14);}
+  50% {transform:skewX(-3deg)scaleX(.9);}
+  75% {transform:skewX(5deg) scaleX(1.18);}
+  100%{transform:skewX(0)    scaleX(1);}
+}
+
+/* ── Capa cálida ────────────────────────────────────────────── */
+#warm-layer {
+  position:absolute; inset:0; z-index:5; pointer-events:none;
+  background:radial-gradient(ellipse at 50% 70%,rgba(255,140,66,.2) 0%,rgba(255,100,20,.12) 40%,transparent 72%);
+  opacity:0; transition:opacity 3.5s ease;
+}
+#warm-layer.visible { opacity:1; }
+
+/* ── Cristal (glassmorphism + reflejo) ─────────────────────── */
+#glass-overlay {
+  position:absolute; inset:0; z-index:6; pointer-events:none;
+  background:linear-gradient(
+    135deg,
+    rgba(255,255,255,.018) 0%,
+    rgba(200,230,255,.012) 40%,
+    rgba(255,255,255,.008) 100%
+  );
+  filter:url(#glass-blur);
+  transition: opacity 2s ease;
+}
+
+/* Acto 4: el cristal cobra protagonismo con ondas de luz */
+#glass-overlay.act4-active {
+  background:linear-gradient(
+    135deg,
+    rgba(255,255,255,.030) 0%,
+    rgba(160,210,255,.022) 35%,
+    rgba(100,180,255,.016) 65%,
+    rgba(255,255,255,.010) 100%
+  );
+}
+
+/* Reflejo que sigue al mouse */
+#glass-reflection {
+  position:absolute;
+  width:55%; height:70%;
+  top:5%; left:10%;
+  background:linear-gradient(
+    125deg,
+    rgba(255,255,255,.06) 0%,
+    rgba(200,240,255,.04) 35%,
+    transparent 60%
+  );
+  border-radius:2px;
+  transition:transform .35s cubic-bezier(.25,.46,.45,.94);
+  pointer-events:none;
+  mix-blend-mode:screen;
+}
+
+/* Acto 4: reflejo más brillante y con shimmer autónomo */
+#glass-overlay.act4-active #glass-reflection {
+  background:linear-gradient(
+    125deg,
+    rgba(200,235,255,.10) 0%,
+    rgba(140,200,255,.07) 30%,
+    rgba(255,255,255,.04) 55%,
+    transparent 70%
+  );
+  animation: glassShimmer 5s ease-in-out infinite;
+}
+
+@keyframes glassShimmer {
+  0%,100% { opacity: 0.8; filter: blur(0px);  }
+  33%      { opacity: 1.0; filter: blur(.5px); }
+  66%      { opacity: 0.7; filter: blur(0px);  }
+}
+
+/* ── Paneles de cristal (Acto 7 — deslizamiento) ───────────── */
+#glass-panels {
+  position:absolute; inset:0; z-index:7; pointer-events:none;
+  display:flex; opacity:0;
+  transition:opacity .4s ease;
+}
+#glass-panels.visible { opacity:1; }
+.glass-panel {
+  flex:1; height:100%;
+  background:linear-gradient(
+    180deg,
+    rgba(180,220,255,.14) 0%,
+    rgba(100,180,255,.08) 50%,
+    rgba(200,240,255,.12) 100%
+  );
+  backdrop-filter:blur(2px);
+  transition:transform 1.6s cubic-bezier(.77,0,.175,1);
+}
+.panel-left  { transform:translateX(0); border-right:1px solid rgba(200,240,255,.1); }
+.panel-right { transform:translateX(0); border-left:1px solid rgba(200,240,255,.1); }
+#glass-panels.open .panel-left  { transform:translateX(-100%); }
+#glass-panels.open .panel-right { transform:translateX(100%); }
+
+/* ── Escena de playa (Acto 7–8) ─────────────────────────────── */
+#beach-scene {
+  position:absolute; inset:0; z-index:8; pointer-events:none;
+  opacity:0; transition:opacity 3s ease;
+}
+#beach-scene.visible { opacity:1; }
+.beach-sky {
+  position:absolute; top:0; left:0; right:0; height:62%;
+  background:linear-gradient(180deg,#0d0505 0%,#2a0e05 30%,#7a3010 60%,#e86a20 85%,#ffa040 100%);
+  transition:background 4s ease;
+}
+.beach-sun {
+  position:absolute; left:50%; top:30%; transform:translate(-50%,-50%);
+  width:clamp(60px,8vw,100px); height:clamp(60px,8vw,100px);
+  background:radial-gradient(circle,#fff8e0 0%,#ffd060 40%,#ff8020 70%,transparent 100%);
+  border-radius:50%;
+  box-shadow:0 0 60px 30px rgba(255,160,40,.35), 0 0 140px 70px rgba(255,100,10,.15);
+  animation:sunPulse 6s ease-in-out infinite;
+}
+@keyframes sunPulse {
+  0%,100%{box-shadow:0 0 60px 30px rgba(255,160,40,.35),0 0 140px 70px rgba(255,100,10,.15)}
+  50%    {box-shadow:0 0 80px 40px rgba(255,160,40,.5), 0 0 180px 90px rgba(255,100,10,.22)}
+}
+.beach-horizon {
+  position:absolute; top:60%; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,transparent,rgba(255,200,100,.5),transparent);
+  filter:blur(1px);
+}
+.beach-sea {
+  position:absolute; top:62%; left:0; right:0; bottom:28%;
+  background:linear-gradient(180deg,#4a2008 0%,#2a1205 40%,#1a0a04 100%);
+  overflow:hidden;
+}
+.beach-sea::after {
+  content:''; position:absolute; inset:0;
+  background:repeating-linear-gradient(
+    transparent 0px, transparent 6px,
+    rgba(255,180,60,.04) 6px, rgba(255,180,60,.04) 8px
+  );
+  animation:seaWave 4s linear infinite;
+}
+@keyframes seaWave { from{background-position:0 0} to{background-position:0 40px} }
+#beach-canvas { position:absolute; inset:0; width:100%; height:100%; }
+.beach-sand {
+  position:absolute; bottom:0; left:0; right:0; height:28%;
+  background:linear-gradient(180deg,#b87040 0%,#8a5028 40%,#5a3018 100%);
+}
+.beach-sand::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,transparent,rgba(255,220,160,.4),transparent);
+  filter:blur(1px);
+}
+
+/* ── Marco del acuario (Pullback reveal) ────────────────────── */
+#aquarium-frame {
+  position:absolute; inset:0; z-index:9; pointer-events:none;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; transition:opacity 1.2s ease;
+}
+#aquarium-frame.visible { opacity:1; }
+.aquarium-border {
+  position:absolute;
+  width:var(--aq-w, 100%); height:var(--aq-h, 100%);
+  border:3px solid rgba(180,220,255,.3);
+  box-shadow:
+    inset 0 0 80px rgba(0,180,220,.08),
+    0 0 40px rgba(0,180,220,.12),
+    0 0 0 8px rgba(40,60,80,.6);
+  background:transparent;
+  border-radius:2px;
+  transition:width 2.5s cubic-bezier(.77,0,.175,1),
+             height 2.5s cubic-bezier(.77,0,.175,1);
+}
+.aquarium-label {
+  position:absolute; bottom:calc(50% - var(--aq-h,100%)/2 - 28px);
+  font-family:var(--font-ja); font-size:.75rem; font-weight:200;
+  letter-spacing:.4em; color:rgba(180,220,255,.4);
+  opacity:0; transition:opacity 1.5s ease 1s;
+}
+#aquarium-frame.visible .aquarium-label { opacity:1; }
+
+/* ── Pareja en la playa (sprite Amor.png) ───────────────────── */
+#silhouettes {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2.2s ease;
+}
+
+#silhouettes.visible {
+  opacity: 1;
+}
+
+#couple-sprite {
+  width: clamp(280px, 55vw, 700px);
+  height: auto;
+  display: block;
+  transform: translateY(40px);
+  transition: transform 2.8s cubic-bezier(.25, .46, .45, .94);
+  image-rendering: auto;
+  filter: drop-shadow(0 -8px 24px rgba(0,0,0,0.55))
+          drop-shadow(0 4px 16px rgba(0,0,0,0.4));
+}
+
+#silhouettes.visible #couple-sprite {
+  transform: translateY(0);
+}
+
+/* ── Partículas de luz al desvanecerse (Acto 2) ─────────────── */
+.text-particle {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 25;
+  background: hsla(var(--hue), var(--sat), var(--lum), 0.9);
+  box-shadow: 0 0 4px 1px hsla(var(--hue), 90%, 85%, 0.5);
+  animation: textParticleRise var(--dur, 1.6s) ease-out var(--delay, 0s) forwards;
+}
+
+@keyframes textParticleRise {
+  0% {
+    opacity: 0.9;
+    transform: translate(0, 0) scale(1);
+    filter: blur(0px);
+  }
+  40% {
+    opacity: 0.7;
+    transform: translate(calc(var(--drift, 0px) * 0.4), calc(var(--rise, -50px) * 0.4)) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift, 0px), var(--rise, -80px)) scale(0.3);
+    filter: blur(2px);
+  }
+}
+
+/* Fragmentos del Acto 2: texto levemente más etéreo */
+.poem-fragment[data-act="2"] .poem-line,
+.poem-fragment.act2 .poem-line {
+  font-size: clamp(1rem, 2.2vw, 1.55rem);
+  line-height: 1.75;
+  letter-spacing: 0.015em;
+  text-shadow:
+    0 0 60px rgba(0, 212, 255, 0.45),
+    0 0 120px rgba(100, 180, 255, 0.2),
+    0 2px 24px rgba(0, 0, 0, 0.7);
+}
+
+/* ── Fragmentos del Acto 3: glow turquesa / celeste ────────── */
+.poem-fragment.act3 .poem-line {
+  font-size: clamp(1rem, 2.3vw, 1.65rem);
+  line-height: 1.72;
+  letter-spacing: 0.018em;
+  text-shadow:
+    0 0 55px rgba(0, 220, 200, 0.55),
+    0 0 110px rgba(0, 200, 180, 0.28),
+    0 0 200px rgba(60, 230, 210, 0.12),
+    0 2px 24px rgba(0, 0, 0, 0.72);
+}
+
+/* Etiqueta del acto 3 en turquesa */
+.poem-fragment.act3 .poem-act {
+  color: rgba(0, 210, 190, 0.62);
+}
+
+/* Partícula turquesa: halo más intenso */
+.turq-particle {
+  box-shadow:
+    0 0 6px 2px hsla(var(--hue), var(--sat), var(--lum), 0.6),
+    0 0 12px 4px hsla(var(--hue), 90%, 80%, 0.3) !important;
+}
+
+/* ── Fragmentos del Acto 4: texto "escrito con luz" sobre cristal ── */
+.poem-fragment.act4 .poem-line {
+  font-size: clamp(1rem, 2.3vw, 1.65rem);
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 0 40px rgba(100, 190, 255, 0.7),
+    0 0 90px rgba(80,  160, 255, 0.35),
+    0 0 180px rgba(60, 130, 220, 0.15),
+    0 1px 2px rgba(255, 255, 255, 0.08),
+    0 2px 24px rgba(0, 0, 0, 0.65);
+  -webkit-text-stroke: 0.3px rgba(180, 220, 255, 0.25);
+}
+.poem-fragment.act4 .poem-act {
+  color: rgba(100, 185, 255, 0.58);
+}
+/* Fragmento puente final del Acto 4 */
+.poem-fragment.act4.act4-last .poem-line {
+  font-size: clamp(1.05rem, 2.5vw, 1.8rem);
+  line-height: 1.8;
+  text-shadow:
+    0 0 50px rgba(140, 210, 255, 0.8),
+    0 0 120px rgba(100, 180, 255, 0.45),
+    0 0 240px rgba(80,  150, 230, 0.2),
+    0 2px 28px rgba(0, 0, 0, 0.7);
+}
+
+/* Entrada especial del fragmento final: sube desde más abajo y se expande */
+.poem-fragment.act4.act4-last {
+  filter: blur(20px);
+  transform: translateY(35px) scale(0.94) !important;
+  transition: opacity 2.2s ease, transform 2.2s cubic-bezier(.16,1,.3,1), filter 2.2s ease !important;
+}
+.poem-fragment.act4.act4-last.pos-center {
+  transform: translate(-50%, calc(-50% + 35px)) scale(0.94) !important;
+}
+.poem-fragment.act4.act4-last.visible {
+  filter: blur(0px);
+  transform: translateY(0) scale(1) !important;
+}
+.poem-fragment.act4.act4-last.pos-center.visible {
+  transform: translate(-50%, -50%) scale(1) !important;
+}
+
+/* Halo dorado tenue que aparece detrás del texto final */
+.poem-fragment.act4.act4-last::before {
+  content: '';
+  position: absolute;
+  inset: -40px -60px;
+  background: radial-gradient(ellipse at 50% 50%,
+    rgba(120, 200, 255, 0.08) 0%,
+    rgba(80, 160, 240, 0.04) 45%,
+    transparent 70%
+  );
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 2s ease 0.5s;
+  pointer-events: none;
+  z-index: -1;
+}
+.poem-fragment.act4.act4-last.visible::before {
+  opacity: 1;
+}
+
+/* Salida del fragmento final: se disuelve siguiendo el movimiento del agua */
+.poem-fragment.act4.act4-last.hiding {
+  filter: blur(18px) !important;
+  transform: translateY(-20px) scale(1.04) !important;
+  opacity: 0 !important;
+  transition: opacity 2.5s ease, transform 2.5s cubic-bezier(.16,1,.3,1), filter 2.5s ease !important;
+}
+.poem-fragment.act4.act4-last.pos-center.hiding {
+  transform: translate(-50%, calc(-50% - 20px)) scale(1.04) !important;
+}
+/* Salida siguiendo el movimiento del agua */
+.poem-fragment.act4.hiding {
+  transform: translate(20px, -10px) !important;
+  filter: blur(12px) !important;
+}
+.poem-fragment.act4.pos-left.hiding  { transform: translate(-25px, -8px) !important; }
+.poem-fragment.act4.pos-right.hiding { transform: translate(25px,  -8px) !important; }
+.poem-fragment.act4.pos-center.hiding{
+  transform: translate(-50%, calc(-50% - 12px)) !important;
+}
+
+/* Partícula azul-reflejo (Acto 4) */
+.refl-particle {
+  box-shadow:
+    0 0 5px 2px rgba(100, 190, 255, 0.55),
+    0 0 14px 5px rgba(80,  160, 255, 0.25) !important;
+}
+
+/* Partícula estelar (Acto 5) */
+.stellar-particle {
+  box-shadow:
+    0 0 6px 3px hsla(var(--hue), var(--sat), var(--lum), 0.5),
+    0 0 16px 6px hsla(var(--hue), 80%, 90%, 0.20) !important;
+}
+
+/* Estrellas grandes del Acto 5 tienen una cruz de difracción */
+.stellar-particle.large-star::before,
+.stellar-particle.large-star::after {
+  content: '';
+  position: absolute;
+  background: hsla(var(--hue), var(--sat), var(--lum), 0.6);
+  border-radius: 1px;
+}
+.stellar-particle.large-star::before {
+  width: 200%; height: 1px;
+  top: 50%; left: -50%; transform: translateY(-50%);
+}
+.stellar-particle.large-star::after {
+  width: 1px; height: 200%;
+  left: 50%; top: -50%; transform: translateX(-50%);
+}
+
+/* ── Fragmentos del Acto 5: texto "escrito por estrellas" ── */
+.poem-fragment.act5 .poem-line {
+  font-size: clamp(1rem, 2.3vw, 1.65rem);
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 0 35px rgba(200, 170, 255, 0.70),
+    0 0 80px  rgba(160, 130, 230, 0.40),
+    0 0 160px rgba(120, 90,  200, 0.18),
+    0 0 2px   rgba(255, 255, 255, 0.15),
+    0 2px 24px rgba(0, 0, 0, 0.70);
+  -webkit-text-stroke: 0.3px rgba(220, 200, 255, 0.20);
+}
+
+.poem-fragment.act5 .poem-act {
+  color: rgba(200, 175, 255, 0.60);
+}
+
+/* Aparición: las letras llegan desde el espacio (ligero zoom + blur) */
+.poem-fragment.act5 {
+  filter: blur(16px);
+  transform: scale(0.96) translateY(18px);
+  transition: opacity 1.8s ease, transform 2s cubic-bezier(.16,1,.3,1), filter 1.8s ease !important;
+}
+.poem-fragment.act5.pos-center {
+  transform: translate(-50%, calc(-50% + 18px)) scale(0.96) !important;
+}
+.poem-fragment.act5.visible {
+  filter: blur(0px);
+  transform: scale(1) translateY(0) !important;
+}
+.poem-fragment.act5.pos-center.visible {
+  transform: translate(-50%, -50%) scale(1) !important;
+}
+
+/* Salida: se descompone en polvo estelar (escala hacia arriba + blur) */
+.poem-fragment.act5.hiding {
+  filter: blur(14px) !important;
+  transform: scale(1.05) translateY(-16px) !important;
+  opacity: 0 !important;
+  transition: opacity 2s ease, transform 2.2s cubic-bezier(.16,1,.3,1), filter 2s ease !important;
+}
+.poem-fragment.act5.pos-center.hiding {
+  transform: translate(-50%, calc(-50% - 16px)) scale(1.05) !important;
+}
+
+/* ── Destellos de cristal — luz que recorre la pantalla (Acto 4) ── */
+.glass-flash {
+  position: fixed;
+  pointer-events: none;
+  z-index: 19;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse,
+    rgba(200, 235, 255, 0.55) 0%,
+    rgba(150, 210, 255, 0.20) 40%,
+    transparent 70%
+  );
+  animation: glassFlashMove var(--gf-dur, 1.8s) ease-out var(--gf-delay, 0s) forwards;
+}
+
+@keyframes glassFlashMove {
+  0%   { opacity: 0;   transform: translate(0, 0) scale(0.3); }
+  15%  { opacity: 0.9; transform: translate(var(--gf-dx1, 30px), var(--gf-dy1, -20px)) scale(1); }
+  55%  { opacity: 0.5; transform: translate(var(--gf-dx2, 80px), var(--gf-dy2, -60px)) scale(1.3); }
+  100% { opacity: 0;   transform: translate(var(--gf-dx3, 140px), var(--gf-dy3, -110px)) scale(0.6); }
+}
+
+/* Línea de reflejo horizontal que desliza (Acto 4) */
+.glass-sweep {
+  position: fixed;
+  left: -20%;
+  height: var(--gs-h, 1px);
+  width: 40%;
+  pointer-events: none;
+  z-index: 19;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(200, 235, 255, var(--gs-alpha, 0.25)) 30%,
+    rgba(240, 250, 255, var(--gs-alpha2, 0.45)) 50%,
+    rgba(200, 235, 255, var(--gs-alpha, 0.25)) 70%,
+    transparent 100%
+  );
+  filter: blur(var(--gs-blur, 1px));
+  animation: glassSweep var(--gs-dur, 2.2s) ease-in-out var(--gs-delay, 0s) forwards;
+}
+
+@keyframes glassSweep {
+  0%   { opacity: 0; transform: translateX(0)    rotate(var(--gs-angle, -2deg)); }
+  10%  { opacity: 1; }
+  80%  { opacity: 0.7; }
+  100% { opacity: 0; transform: translateX(180vw) rotate(var(--gs-angle, -2deg)); }
+}
+
+/* ── Fragmentos del Acto 6: texto dorado difuso — transición cosmos→calor ── */
+.poem-fragment.act6 .poem-line {
+  font-size: clamp(1rem, 2.3vw, 1.65rem);
+  line-height: 1.78;
+  letter-spacing: 0.018em;
+  text-shadow:
+    0 0 40px rgba(255, 210, 100, 0.60),
+    0 0 90px  rgba(255, 180, 60,  0.32),
+    0 0 180px rgba(220, 140, 40,  0.14),
+    0 2px 24px rgba(0, 0, 0, 0.72);
+  -webkit-text-stroke: 0.3px rgba(255, 230, 160, 0.18);
+}
+
+.poem-fragment.act6 .poem-act {
+  color: rgba(255, 200, 100, 0.58);
+}
+
+/* Acto 6: entrada con derive lateral suave (como la corriente) */
+.poem-fragment.act6 {
+  filter: blur(12px);
+  transform: translateY(16px) translateX(-8px);
+  transition: opacity 1.9s ease, transform 2.1s cubic-bezier(.16,1,.3,1), filter 1.9s ease !important;
+}
+.poem-fragment.act6.pos-center {
+  transform: translate(calc(-50% - 8px), calc(-50% + 16px)) !important;
+}
+.poem-fragment.act6.visible {
+  filter: blur(0px);
+  transform: translateY(0) translateX(0) !important;
+}
+.poem-fragment.act6.pos-center.visible {
+  transform: translate(-50%, -50%) !important;
+}
+.poem-fragment.act6.hiding {
+  filter: blur(11px) !important;
+  transform: translateY(-14px) translateX(8px) !important;
+  opacity: 0 !important;
+  transition: opacity 1.8s ease, transform 2s cubic-bezier(.16,1,.3,1), filter 1.8s ease !important;
+}
+.poem-fragment.act6.pos-center.hiding {
+  transform: translate(calc(-50% + 8px), calc(-50% - 14px)) !important;
+}
+
+/* ── Fragmentos del Acto 7: texto atardecer — naranja/ámbar ardiente ── */
+.poem-fragment.act7 .poem-line {
+  font-size: clamp(1rem, 2.4vw, 1.72rem);
+  line-height: 1.80;
+  letter-spacing: 0.020em;
+  text-shadow:
+    0 0 38px rgba(255, 160, 60,  0.72),
+    0 0 80px  rgba(255, 120, 30,  0.38),
+    0 0 160px rgba(200, 80,  20,  0.18),
+    0 0 2px   rgba(255, 240, 200, 0.12),
+    0 2px 26px rgba(0, 0, 0, 0.75);
+  -webkit-text-stroke: 0.4px rgba(255, 220, 140, 0.22);
+}
+
+.poem-fragment.act7 .poem-act {
+  color: rgba(255, 170, 80, 0.62);
+}
+
+/* Acto 7: entrada desde abajo como el horizonte que aparece */
+.poem-fragment.act7 {
+  filter: blur(18px);
+  transform: translateY(28px);
+  transition: opacity 2.1s ease, transform 2.3s cubic-bezier(.16,1,.3,1), filter 2.1s ease !important;
+}
+.poem-fragment.act7.pos-center {
+  transform: translate(-50%, calc(-50% + 28px)) !important;
+}
+.poem-fragment.act7.visible {
+  filter: blur(0px);
+  transform: translateY(0) !important;
+}
+.poem-fragment.act7.pos-center.visible {
+  transform: translate(-50%, -50%) !important;
+}
+.poem-fragment.act7.hiding {
+  filter: blur(16px) !important;
+  transform: translateY(-22px) !important;
+  opacity: 0 !important;
+  transition: opacity 2s ease, transform 2.2s cubic-bezier(.16,1,.3,1), filter 2s ease !important;
+}
+.poem-fragment.act7.pos-center.hiding {
+  transform: translate(-50%, calc(-50% - 22px)) !important;
+}
+
+/* Partícula dorada (Acto 6) */
+.golden-particle {
+  box-shadow:
+    0 0 5px 2px hsla(var(--hue), var(--sat), var(--lum), 0.55),
+    0 0 14px 5px hsla(var(--hue), 80%, 85%, 0.22) !important;
+}
+
+/* Partícula ámbar/naranja ardiente (Acto 7) */
+.amber-particle {
+  box-shadow:
+    0 0 6px 3px hsla(var(--hue), var(--sat), var(--lum), 0.60),
+    0 0 18px 7px hsla(var(--hue), 90%, 80%, 0.26) !important;
+}
+
+#poem-overlay {
+  position:fixed; inset:0; z-index:20; pointer-events:none;
+  display:flex; align-items:center; justify-content:center;
+}
+.poem-fragment {
+  position:absolute; text-align:center;
+  max-width:620px; width:90%; padding:0 40px;
+  opacity:0;
+  transition:opacity 1.5s ease, transform 1.5s ease, filter 1.5s ease;
+  filter:blur(14px); transform:translateY(22px);
+}
+.poem-fragment.visible  { opacity:1; filter:blur(0); transform:translateY(0); }
+.poem-fragment.hiding   { opacity:0; filter:blur(10px); transform:translateY(-18px); }
+.poem-fragment.pos-center {
+  top:50%; left:50%; transform:translate(-50%,-50%) translateY(22px);
+}
+.poem-fragment.pos-center.visible { transform:translate(-50%,-50%) translateY(0); }
+.poem-fragment.pos-center.hiding  { transform:translate(-50%,-50%) translateY(-18px); }
+.poem-fragment.pos-left {
+  top:50%; left:6%; transform:translateY(calc(-50% + 22px)); text-align:left;
+}
+.poem-fragment.pos-left.visible { transform:translateY(-50%); }
+.poem-fragment.pos-right {
+  top:50%; right:6%; transform:translateY(calc(-50% + 22px)); text-align:right;
+}
+.poem-fragment.pos-right.visible { transform:translateY(-50%); }
+.poem-fragment.pos-top {
+  top:20%; left:50%; transform:translate(-50%,10px);
+}
+.poem-fragment.pos-top.visible { transform:translate(-50%,0); }
+.poem-fragment.pos-bottom {
+  bottom:20%; left:50%; transform:translate(-50%,10px);
+}
+.poem-fragment.pos-bottom.visible { transform:translate(-50%,0); }
+.poem-act {
+  font-family:var(--font-ja); font-size:clamp(.62rem,1vw,.78rem); font-weight:200;
+  letter-spacing:.55em; color:rgba(0,212,255,.48); display:block; margin-bottom:12px;
+  transition:color 1.5s ease;
+}
+.poem-act.warm { color:rgba(255,180,80,.55); }
+.poem-line {
+  font-family:var(--font-en); font-size:clamp(1.15rem,2.8vw,2rem);
+  font-weight:300; font-style:italic; line-height:1.6; color:var(--white);
+  text-shadow:0 0 45px rgba(0,212,255,.3),0 2px 22px rgba(0,0,0,.65); display:block;
+  transition:text-shadow 1.5s ease;
+}
+.poem-line.warm { text-shadow:0 0 45px rgba(255,180,80,.35),0 2px 22px rgba(0,0,0,.65); }
+.poem-sub {
+  font-family:var(--font-en); font-size:clamp(.65rem,1.2vw,.85rem); font-weight:300;
+  letter-spacing:.28em; color:rgba(232,244,255,.38); display:block;
+  margin-top:12px; text-transform:uppercase;
+}
+
+/* ── Media overlay ──────────────────────────────────────────── */
+#media-overlay {
+  position:fixed; inset:0; z-index:80;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(1,5,12,.88); backdrop-filter:blur(6px);
+  opacity:0; transition:opacity 1.2s ease;
+}
+#media-overlay.hidden { display:none; }
+#media-overlay.visible { opacity:1; }
+.media-inner {
+  display:flex; flex-direction:column; align-items:center; gap:24px;
+  max-width:860px; width:92%;
+}
+#media-container { width:100%; display:flex; align-items:center; justify-content:center; }
+#media-container video, #media-container img {
+  max-width:100%; max-height:75vh; border-radius:2px;
+  box-shadow:0 0 60px rgba(0,0,0,.7);
+}
+.media-close {
+  background:transparent; border:1px solid rgba(232,244,255,.2);
+  color:rgba(232,244,255,.45); font-family:var(--font-en); font-size:.78rem;
+  letter-spacing:.3em; padding:9px 30px; cursor:pointer; transition:all .4s ease;
+}
+.media-close:hover { border-color:var(--white); color:var(--white); }
+
+/* ── Clímax final (Acto 8) ──────────────────────────────────── */
+#climax-overlay {
+  position:fixed; inset:0; z-index:90;
+  display:flex; align-items:center; justify-content:center;
+  pointer-events:none;
+}
+#climax-overlay.hidden { display:none; }
+/* Luz "respirando" */
+.climax-breath {
+  position:absolute; inset:0;
+  background:radial-gradient(ellipse 40% 40% at 50% 50%,rgba(255,255,255,.1) 0%,rgba(255,200,120,.06) 50%,transparent 70%);
+  animation:breathe 4s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%,100%{ opacity:.5; transform:scale(.94); }
+  50%    { opacity:1;  transform:scale(1.06); }
+}
+.climax-inner {
+  position:relative; text-align:center;
+  max-width:760px; width:90%; padding:64px 48px;
+  background:rgba(8,4,2,.5); backdrop-filter:blur(12px);
+  border:1px solid rgba(255,180,80,.12);
+  animation:climaxReveal 2.8s ease forwards;
+}
+.climax-inner::before,.climax-inner::after {
+  content:''; position:absolute; width:44px; height:44px; border-style:solid;
+  border-color:rgba(255,180,80,.35);
+}
+.climax-inner::before { top:-1px;left:-1px; border-width:1px 0 0 1px; }
+.climax-inner::after  { bottom:-1px;right:-1px; border-width:0 1px 1px 0; }
+@keyframes climaxReveal {
+  from{opacity:0;transform:scale(.93);filter:blur(12px)}
+  to  {opacity:1;transform:scale(1);  filter:blur(0)}
+}
+.climax-line-top,.climax-line-bottom {
+  width:60px; height:1px; margin:0 auto;
+  background:linear-gradient(90deg,transparent,rgba(255,210,120,.5),transparent);
+}
+.climax-line-top   { margin-bottom:32px; }
+.climax-line-bottom{ margin-top:32px; }
+.climax-text {
+  font-family:var(--font-en); font-size:clamp(1.2rem,2.8vw,2rem);
+  font-weight:300; font-style:italic; line-height:1.72; color:var(--warm-cream);
+  text-shadow:0 0 70px rgba(255,180,80,.4),0 0 130px rgba(255,100,40,.2);
+}
+
+/* ── HUD ────────────────────────────────────────────────────── */
+#hud {
+  position:fixed; top:0; left:0; right:0; z-index:100;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 30px;
+  background:linear-gradient(180deg,rgba(2,13,26,.65) 0%,transparent 100%);
+  backdrop-filter:blur(2px); pointer-events:none;
+  transition:opacity 1s ease;
+}
+#hud.hidden-hud { opacity:0; }
+.hud-left { pointer-events:none; min-width:80px; }
+.hud-title {
+  font-family:var(--font-ja); font-size:.78rem; font-weight:200;
+  letter-spacing:.35em; color:var(--hud-accent);
+  transition:color 2s ease;
+}
+.hud-title.warm { color:rgba(255,180,80,.55); }
+.hud-center {
+  flex:1; max-width:280px; margin:0 auto;
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+}
+.hud-bar {
+  width:100%; height:1px; background:var(--hud-bar-bg); border-radius:1px; overflow:hidden;
+  transition:background 2s ease;
+}
+.hud-bar.warm { background:rgba(255,180,80,.18); }
+.hud-fill {
+  height:100%; width:0%;
+  background:linear-gradient(90deg,var(--hud-fill-from),var(--hud-fill-to));
+  border-radius:1px; box-shadow:0 0 8px var(--hud-fill-to);
+  transition:width .4s ease, background 2s ease;
+}
+.hud-fill.warm { background:linear-gradient(90deg,var(--warm-orange),var(--warm-gold)); box-shadow:0 0 8px var(--warm-gold); }
+.hud-label {
+  font-family:var(--font-en); font-size:.63rem; letter-spacing:.3em;
+  color:rgba(0,212,255,.38); text-transform:uppercase; transition:color 2s ease;
+}
+.hud-label.warm { color:rgba(255,180,80,.5); }
+.hud-right { display:flex; gap:10px; pointer-events:all; }
+.hud-btn {
+  background:rgba(0,212,255,.05); border:1px solid rgba(0,212,255,.18);
+  color:rgba(0,212,255,.45); font-family:var(--font-en); font-size:.68rem;
+  letter-spacing:.12em; padding:5px 11px; cursor:pointer; transition:all .3s ease;
+}
+.hud-btn:hover,.hud-btn.active {
+  background:rgba(0,212,255,.1); border-color:rgba(0,212,255,.45);
+  color:var(--cyan); box-shadow:0 0 10px rgba(0,212,255,.18);
+}
+.hud-btn.warm-btn { border-color:rgba(255,180,80,.35); color:rgba(255,180,80,.6); }
+.hud-btn.warm-btn:hover,.hud-btn.warm-btn.active {
+  background:rgba(255,180,80,.1); border-color:rgba(255,180,80,.55);
+  color:var(--warm-gold); box-shadow:0 0 10px rgba(255,180,80,.2);
+}
+
+/* ── Transición de actos ────────────────────────────────────── */
+#act-transition {
+  position:fixed; inset:0; z-index:110;
+  background:#020d1a; opacity:0; pointer-events:none;
+  transition:opacity .5s ease;   /* 30% más rápido */
+}
+#act-transition.black-in  { opacity:1; transition:opacity .5s ease; }
+#act-transition.black-out { opacity:0; transition:opacity .9s ease; }
+
+/* ── Pausa indicator ────────────────────────────────────────── */
+#pause-indicator {
+  position:fixed; bottom:28px; left:50%; transform:translateX(-50%);
+  z-index:55; font-family:var(--font-en); font-size:.7rem;
+  letter-spacing:.2em; color:rgba(232,244,255,.4); text-transform:uppercase;
+  background:rgba(2,13,26,.6); backdrop-filter:blur(4px);
+  padding:6px 18px; border:1px solid rgba(0,212,255,.12);
+  opacity:0; transition:opacity .5s ease;
+}
+#pause-indicator.hidden  { display:none; }
+#pause-indicator.visible { opacity:1; }
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media(max-width:600px){
+  #hud { padding:12px 16px; }
+  .hud-title { display:none; }
+  .hud-center { max-width:160px; }
+  .poem-fragment { padding:0 18px; }
+  .poem-fragment.pos-left  { left:3%; }
+  .poem-fragment.pos-right { right:3%; }
+  .climax-inner { padding:44px 22px; }
+  #couple-sprite { width: clamp(200px, 90vw, 380px); }
+}
